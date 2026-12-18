@@ -81,24 +81,26 @@ data["Churn_Probability"] = probabilities
 current_churn_rate = (data['Churn'].sum()/len(data)) if 'Churn' in data.columns else np.nan
 predicted_churn_rate = data["Churn_Predicted"].mean()
 total_customers = len(data)
-predicted_savings = int(predicted_churn_rate * 10000)
+high_risk_customers = int((data["Churn_Probability"] >= 0.7).sum())
 
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("📉 Current Churn Rate", f"{current_churn_rate*100:.2f}%" if not np.isnan(current_churn_rate) else "N/A")
 col2.metric("🔮 Predicted Churn Rate", f"{predicted_churn_rate*100:.2f}%")
 col3.metric("👥 Total Customers", total_customers)
-col4.metric("💰 Predicted Savings", f"${predicted_savings}")
+col4.metric("🚩 High-Risk Customers", high_risk_customers)
 
-# --- Historical & Predicted Churn Rate ---
-st.markdown("### 📊 Historical & Predicted Churn Rate")
-churn_history = pd.DataFrame({
-    "Month": pd.date_range(start="2025-01-01", periods=12, freq='M'),
-    "Historical": np.random.uniform(0.1, 0.3, 12),
-    "Predicted": np.random.uniform(0.15, 0.35, 12)
-})
-fig_churn = px.line(churn_history, x="Month", y=["Historical", "Predicted"], markers=True,
-                    labels={"value":"Churn Rate", "Month":"Month"}, template="plotly_dark")
-st.plotly_chart(fig_churn, use_container_width=True)
+# --- Actual vs Model-Predicted Churn Rate ---
+st.markdown("### 📊 Actual vs Model-Predicted Churn Rate")
+if "Churn" in data.columns and pd.api.types.is_numeric_dtype(data["Churn"]):
+    comparison = pd.DataFrame({
+        "Rate Type": ["Actual", "Model-predicted"],
+        "Churn Rate": [float(data["Churn"].mean()), float(predicted_churn_rate)]
+    })
+    fig_churn = px.bar(comparison, x="Rate Type", y="Churn Rate", text_auto=".1%",
+                       range_y=[0, 1], template="plotly_dark")
+    st.plotly_chart(fig_churn, use_container_width=True)
+else:
+    st.info("An actual numeric 'Churn' target column was not found, so only the model-predicted rate is available.")
 
 # --- High Risk Customers & Top Churn Factors ---
 st.markdown("### ⚠️ High Churn Risk Customers & Top Factors")
@@ -129,7 +131,8 @@ for i, row in segmentation.iterrows():
     cols[i].markdown(f"<div style='background-color:{colors[i]}; padding:20px; border-radius:10px; text-align:center; color:white; font-weight:bold'>{'Will Churn' if row['Churn_Predicted']==1 else 'Will Stay'}<br>{row['Percentage']:.1f}%</div>", unsafe_allow_html=True)
 
 # --- Recommendations & Impact Simulation ---
-st.markdown("### 💡 Recommendations & Impact Simulation")
+st.markdown("### 💡 Illustrative Recommendations & Impact Scenarios")
+st.caption("The percentages below are example assumptions for discussion, not validated causal effects or guaranteed churn reductions.")
 recommendations = {
     "Reduce Support Calls": 0.1,
     "Increase Usage": 0.08,
